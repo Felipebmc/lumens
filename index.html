@@ -123,6 +123,7 @@ tr.sec td{border-top:none;padding-top:12px;color:var(--muted);font-size:13px;tex
 <section class="card">
 <h2>Como ler o mapa</h2>
 <ul class="tips" style="margin-top:0">
+<li><b>Cor do marcador</b>: azul na hora azul, rosa na hora rosa, dourado na hora dourada e vermelho fora delas.</li>
 <li><b style="color:#e8941a">Linha laranja</b>: de onde vem o sol agora. Olhar nessa direção dá <b>contraluz</b>; de costas para ela, <b>luz frontal</b> no modelo.</li>
 <li><b>Seta escura</b>: para onde vão as sombras (o comprimento cresce com o sol baixo).</li>
 <li><b>Círculo</b>: o céu visto de cima. A borda é o horizonte e o centro é o sol a pino. A <b>curva laranja</b> é o caminho do sol no dia, com um ponto a cada hora.</li>
@@ -288,6 +289,9 @@ function bldShadowAtPoint(az,alt){
 }
 
 /* ---------- mapa ---------- */
+const PIN={azul:'#2f6fe0',rosa:'#e0559a',dourada:'#c9900a'};let pinColor='#d62828';
+function pinIcon(c){return L.divIcon({className:'',iconSize:[34,46],iconAnchor:[17,44],
+  html:'<svg width="34" height="46" viewBox="0 0 34 46" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))"><path d="M17 1.5C8.4 1.5 1.5 8.3 1.5 16.8c0 11.4 15.5 27.7 15.5 27.7s15.5-16.3 15.5-27.7C32.5 8.3 25.6 1.5 17 1.5z" fill="'+c+'" stroke="#fff" stroke-width="2.5"/><circle cx="17" cy="16.5" r="5.5" fill="#fff"/></svg>'});}
 let map=null,marker=null,guides=null,shadowLayer=null,bldLayer=null,terrImg=null,shadowR=null,bldR=null;
 if(window.L){
   $('map').textContent='';$('map').style.display='block';
@@ -301,7 +305,7 @@ if(window.L){
   [['terrain',340,.42],['shadows',350,.40],['bld',360,1],['guides',450,1]].forEach(([n,z,o])=>{const p=map.createPane(n);p.style.zIndex=z;p.style.opacity=o;p.style.pointerEvents='none';});
   shadowR=L.canvas({pane:'shadows'});bldR=L.canvas({pane:'bld'});
   guides=L.layerGroup().addTo(map);
-  marker=L.marker([S.lat,S.lng],{draggable:true}).addTo(map);
+  marker=L.marker([S.lat,S.lng],{draggable:true,icon:pinIcon('#d62828')}).addTo(map);
   marker.on('dragend',()=>{const p=marker.getLatLng();setPoint(p.lat,p.lng,'Ponto escolhido no mapa');});
   map.on('click',ev=>setPoint(ev.latlng.lat,ev.latlng.lng,'Ponto escolhido no mapa'));
   map.on('zoomend',()=>{save();drawGuides();});
@@ -498,6 +502,7 @@ function render(){
     else if(b>0)st='🏢 Este ponto está na <b>sombra de um prédio</b> (~'+num(b)+' m de altura).';
     else st='☀️ <b>Sol direto</b> neste ponto.'+(!terrainOK?' (relevo ainda não verificado)':'');}
   $('pointStatus').innerHTML=st;
+  const pc=PIN[ph]||'#d62828';if(marker&&pc!==pinColor){pinColor=pc;marker.setIcon(pinIcon(pc));}
   drawGuides();drawShadows(p);
   clearTimeout(terrTimer);const nowT=performance.now();
   if(nowT-lastTerr>250){lastTerr=nowT;drawTerrainShadow(p);}else terrTimer=setTimeout(()=>{lastTerr=performance.now();drawTerrainShadow(sunPos(atMin(S.min),S.lat,S.lng));},260);
