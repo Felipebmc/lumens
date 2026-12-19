@@ -29,6 +29,8 @@ html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 -apple-
 input,button,select{font:inherit;font-size:16px;color:var(--text)}
 input[type=text],input[type=date]{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0}
 button{background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer;white-space:nowrap}
+#focus button.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+#jumps button{padding:6px 10px;font-size:14px;border-width:0 0 0 4px;border-style:solid}
 button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:12px}
 .card h2{font-size:15px;margin:0 0 6px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
@@ -84,10 +86,17 @@ tr.sec td{border-top:none;padding-top:12px;color:var(--muted);font-size:13px;tex
 <div class="timebig" id="timeLabel">--:--</div>
 <input id="date" type="date" style="flex:1 1 140px;max-width:180px">
 </div>
+<div class="row" id="focus" style="margin-top:8px">
+<button data-f="all" class="on">Dia todo</button>
+<button data-f="am">🌅 Amanhecer</button>
+<button data-f="pm">🌇 Entardecer</button>
+</div>
 <input id="slider" type="range" min="0" max="1439" step="1" value="720" aria-label="Hora do dia">
+<div class="ticks" id="range" style="margin-top:-4px"></div>
+<div class="row" id="jumps"></div>
 <div class="row">
-<button id="bm">−15 min</button>
-<button id="bp">+15 min</button>
+<button id="bm">−</button>
+<button id="bp">+</button>
 <button id="bplay">▶ Animar</button>
 <button id="bnow">Agora</button>
 </div>
@@ -102,7 +111,7 @@ tr.sec td{border-top:none;padding-top:12px;color:var(--muted);font-size:13px;tex
 <span><i style="background:#1a2340"></i>noite</span>
 <span>faixa de baixo, no ponto: <i style="background:#f6c343"></i>sol direto <i style="background:#7a8199"></i>sombra de prédio <i style="background:#4a4f60"></i>sombra de morro</span>
 </div>
-<p class="small" style="margin:6px 0 0">Toque na barra colorida para pular para aquela hora.</p>
+<p class="small" style="margin:6px 0 0">Toque na barra colorida para pular para aquela hora. Os botões − e + andam 15 min no dia todo e 1 min no amanhecer e no entardecer.</p>
 </section>
 
 <style>.info{}</style>
@@ -192,6 +201,7 @@ function phaseOf(alt){
 const PCOL={dia:'#fde9a6',dourada:'#f2b13e',rosa:'#e0679a',azul:'#3d6fd6',nautico:'#25336a',noite:'#1a2340'};
 
 /* ---------- estado ---------- */
+let FOCUS='all';
 const S={lat:-22.9884,lng:-43.1912,name:'Arpoador, Rio de Janeiro',zoom:16,date:'',min:720};
 try{const s=JSON.parse(localStorage.getItem('luzFotos')||'null');if(s&&isFinite(s.lat)){S.lat=s.lat;S.lng=s.lng;S.name=s.name||'';S.zoom=s.zoom||16;}}catch(_){}
 function save(){try{localStorage.setItem('luzFotos',JSON.stringify({lat:S.lat,lng:S.lng,name:S.name,zoom:map?map.getZoom():S.zoom}));}catch(_){}}
@@ -329,11 +339,11 @@ function setPoint(lat,lng,name){
 $('date').value=S.date;$('slider').value=S.min;
 $('date').addEventListener('change',()=>{if($('date').value){S.date=$('date').value;dirty=true;schedule();}});
 $('slider').addEventListener('input',()=>{S.min=+$('slider').value;schedule();});
-const setMin=m=>{S.min=((m%1440)+1440)%1440;$('slider').value=S.min;schedule();};
-$('bm').onclick=()=>setMin(S.min-15);$('bp').onclick=()=>setMin(S.min+15);
+const setMin=m=>{S.min=((m%1440)+1440)%1440;const sl=$('slider');if(S.min<+sl.min||S.min>+sl.max){FOCUS='all';document.querySelectorAll('#focus button').forEach(x=>x.classList.toggle('on',x.dataset.f==='all'));sl.min=0;sl.max=1439;if(day)applyFocus(false);}sl.value=S.min;schedule();};
+$('bm').onclick=()=>setMin(S.min-(FOCUS==='all'?15:1));$('bp').onclick=()=>setMin(S.min+(FOCUS==='all'?15:1));
 $('bnow').onclick=()=>{const n=new Date();S.date=n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(n.getDate());$('date').value=S.date;dirty=true;setMin(n.getHours()*60+n.getMinutes());};
 let playT=null;
-$('bplay').onclick=()=>{if(playT){clearInterval(playT);playT=null;$('bplay').textContent='▶ Animar';}else{$('bplay').textContent='⏸ Pausar';playT=setInterval(()=>setMin(S.min+5),90);}};
+$('bplay').onclick=()=>{if(playT){clearInterval(playT);playT=null;$('bplay').textContent='▶ Animar';}else{$('bplay').textContent='⏸ Pausar';playT=setInterval(()=>{const sl=$('slider'),a=+sl.min,b=+sl.max,ph=phaseOf(sunPos(atMin(S.min),S.lat,S.lng).alt);const st=(FOCUS!=='all'||ph==='azul'||ph==='rosa'||ph==='dourada')?1:5;let m=S.min+st;if(m>b)m=a;setMin(m);},FOCUS==='all'?90:180);}};
 $('tl').addEventListener('click',ev=>{const r=$('tl').getBoundingClientRect();setMin(Math.round((ev.clientX-r.left)/r.width*1440));});
 $('times').addEventListener('click',ev=>{const tr=ev.target.closest('tr[data-m]');if(tr)setMin(+tr.dataset.m);});
 function search(){
@@ -380,7 +390,7 @@ function computeDay(){
   const hours=[];for(let h=0;h<24;h++){const p=sunPos(atMin(h*60),S.lat,S.lng);if(p.alt>0)hours.push({h:h,p:p});}
   day={T:T,segs:segs,pseg:pseg,firstSun:sunny.length?sunny[0].m:null,lastSun:sunny.length?sunny[sunny.length-1].m:null,path:path,hours:hours,
     rise:valid(T.sunR)?sunPos(T.sunR,S.lat,S.lng):null,set:valid(T.sunS)?sunPos(T.sunS,S.lat,S.lng):null,noonAlt:sunPos(T.noon,S.lat,S.lng).alt};
-  drawTimeline();drawTimes();
+  drawTimeline();drawTimes();applyFocus(false);
 }
 function drawTimeline(){
   const tl=$('tl'),mk=$('tlmark');tl.innerHTML='';
@@ -413,6 +423,25 @@ function drawTimes(){
   }else{rows.push('<tr><td>Sem sol direto neste ponto na data escolhida.</td><td class="t">—</td></tr>');}
   $('times').innerHTML=rows.join('');
 }
+
+const hm=m=>pad(Math.floor(((m%1440)+1440)%1440/60))+':'+pad(((m%1440)+1440)%1440%60);
+function applyFocus(jump){
+  const T=day.T,sl=$('slider');let a=0,b=1439,J=[];
+  const am=[['Azul',T.m6R,PCOL.azul],['Rosa',T.m4R,PCOL.rosa],['Nascer',T.sunR,'#f6c343'],['Fim dourada',T.g6R,PCOL.dourada]];
+  const pm=[['Dourada',T.g6S,PCOL.dourada],['Pôr',T.sunS,'#e8603c'],['Azul',T.m4S,PCOL.azul],['Fim azul',T.m6S,'#1a2340']];
+  if(FOCUS==='am'&&valid(T.m6R)&&valid(T.g6R)){a=toMin(T.m6R)-20;b=toMin(T.g6R)+30;J=am;}
+  else if(FOCUS==='pm'&&valid(T.g6S)&&valid(T.m6S)){a=toMin(T.g6S)-30;b=toMin(T.m6S)+20;J=pm;}
+  else{J=am.concat(pm);}
+  a=Math.max(0,a);b=Math.min(1439,b);sl.min=a;sl.max=b;
+  if(jump||S.min<a||S.min>b)S.min=Math.min(Math.max(S.min,a),b);
+  if(jump&&FOCUS!=='all')S.min=a;
+  sl.value=S.min;
+  $('range').innerHTML=FOCUS==='all'?'':'<span>'+hm(a)+'</span><span>arraste devagar: '+(b-a)+' min na barra</span><span>'+hm(b)+'</span>';
+  $('jumps').innerHTML=J.filter(j=>valid(j[1])).map(j=>'<button data-m="'+toMin(j[1])+'" style="border-left-color:'+j[2]+'">'+j[0]+' '+fmtT(j[1])+'</button>').join('');
+}
+document.getElementById('focus').addEventListener('click',ev=>{const bt=ev.target.closest('button[data-f]');if(!bt)return;FOCUS=bt.dataset.f;
+  document.querySelectorAll('#focus button').forEach(x=>x.classList.toggle('on',x===bt));if(day)applyFocus(true);schedule();});
+document.getElementById('jumps').addEventListener('click',ev=>{const bt=ev.target.closest('button[data-m]');if(bt)setMin(+bt.dataset.m);});
 
 /* ---------- desenho do momento ---------- */
 function polar(lat,lng,az,alt,R){return dest(lat,lng,az,R*(90-Math.max(-2,alt))/90);}
